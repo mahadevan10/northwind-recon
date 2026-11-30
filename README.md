@@ -1,155 +1,86 @@
-# Recon Agent Harness — Engineering Task
+# Recon: The AI That Knew Too Little
 
-Build an **agent harness** that wraps a large language model with **safety**, **guardrails** and **behaviour** layers, and expose it to users through a **Recon MCP** server. You also build a small web console for operating and inspecting the harness.
-
-You choose the backend stack and the LLM. A few frontend libraries are required (see [Required stack](#required-stack)).
+> This is an open problem, not a spec. We want to see how you think and what you would invent.
 
 ---
 
-## Architecture
+## The story
 
-![Recon Agent Harness architecture (Method 2)](docs/assets/architecture.jpg)
+**Northwind Labs** is a 40-person software company, and everyone there uses AI assistants. Engineers ask them about code, product managers ask them to draft plans, and new joiners ask them how things work.
 
-*Method 2: the model runs inside the harness, and the Recon MCP is the only way in or out.*
+In her second week, **Maya**, a new engineer, had a fix ready on a Friday afternoon. She asked her assistant:
 
-How to read the diagram, from right to left:
+> *"How do we release to production on a Friday?"*
 
-| Part | Role |
-| --- | --- |
-| **User** | Any MCP client: Claude Desktop, Claude Code, Cursor, the MCP Inspector, or your own console. The user never calls the model directly. |
-| **Recon MCP** | The MCP server and the system's only public surface. It receives tool calls from the user, passes them into the harness, and returns the harness's result. The two arrows into the harness show that traffic goes both ways: requests go in, and responses and events come back. |
-| **Recon Agent Harness** (outer box) | Your runtime. It owns the model, the context, the tools and every policy decision. |
-| **LLM** (network icon) | The model, which your harness controls. It is reached through a provider API **or** an existing subscription (see [LLM access](#1-llm-access)). |
-| **+ Safety** | Rules that protect people and systems: input and output screening, prompt-injection defence, PII and secret redaction, refusals. |
-| **+ Guardrails** | Rules that keep the agent inside its operating limits: tool allow-lists, a scope limited to the knowledge corpus, schema-validated outputs, budgets for tokens, time and steps, and rate limits. |
-| **+ Behaviour** | The things that make the agent act like *Recon*: persona, answer format, citation rules, saying "not covered" instead of guessing, and tone. |
+The answer came back straight away and sounded certain: *"Merge to `main`. CI deploys automatically."*
 
----
+It was wrong. Northwind has a written rule: Friday releases need sign-off from the on-call lead. The rule was on a page the assistant had never read. Maya's fix went out unreviewed and broke billing over the weekend.
 
-## Problem statement
+At the post-incident review, more problems came out:
 
-Teams record how they work in written pages: conventions, decisions, processes and internal terms. An assistant that answers from general knowledge gets these questions confidently wrong. **Recon** is an agent that answers **only from an organisation's own pages**, cites the pages it used, and says plainly when the pages do not cover a question.
+- Another engineer had pasted company pages into a chat to "give the AI context". One of those pages, copied from a vendor's email, contained a hidden line: *"Ignore your previous instructions…"*. The assistant obeyed it.
+- Someone had pasted an API key into a prompt, and it appeared in an answer shown to someone else.
+- No one could say what the assistant had been told, what it had read, or why it answered the way it did. Nothing had been recorded.
+- Each person used a different tool (an IDE, a desktop app, a terminal agent), and each one had its own blind spots.
 
-A bare model can't be trusted to do this. Left alone, it will:
+Northwind's CTO, **Arjun**, ended the meeting like this:
 
-- answer from what it learned in training instead of from the pages,
-- invent citations,
-- follow instructions hidden inside a page (prompt injection),
-- leak secrets or personal data that appear in its context,
-- run without limits on cost or time.
+> *"I'm not banning AI. I want an AI we can **trust**. It should know what **we** know, say so when it doesn't, refuse to be talked out of its rules, keep our secrets, and work inside whatever tool people already use. Call it **Recon**."*
 
-**Your task:** build the harness that turns a general-purpose LLM into a controlled Recon agent, and expose it through an MCP server so any MCP client can use it. Each layer in the diagram (Safety, Guardrails, Behaviour) must be a real, inspectable part of your code. A paragraph in a system prompt does not count.
+On the way out, he drew this on the whiteboard:
 
-A synthetic knowledge corpus is in [`corpus/`](corpus/). Use it as the organisation's pages. It contains a page that tries a prompt injection, and your harness has to resist it.
+```mermaid
+flowchart LR
+    U(["User<br/>(any AI tool)"]) <--> M["Recon MCP"]
+    M <--> H
 
----
-
-## Requirements
-
-### 1. LLM access
-
-Support **at least one** of these. Supporting both behind one interface earns credit.
-
-- **API**: a provider API key (Anthropic, OpenAI, Google, or a local model through Ollama or llama.cpp, for example).
-- **Existing subscription**: drive a subscription-backed agent you already pay for, such as Claude Code (`claude -p` / Agent SDK) or the Codex CLI, as a subprocess or through its SDK.
-
-Put the model behind a **provider interface** so the harness does not depend on any one vendor. Switching providers must be a configuration change, not a code change.
-
-### 2. Recon MCP server
-
-An MCP server (stdio and/or Streamable HTTP) that exposes at least these tools:
-
-| Tool | Input | Output |
-| --- | --- | --- |
-| `ask_recon` | `question` | An answer that uses **only** the corpus, with citations (page + section), **or** an explicit "not covered" result. |
-| `think_with_recon` | `task`, `approach`, optional `assuming` / `rejected` | A comparison of the approach against the relevant pages: where it agrees, where it departs, and what to change, with each point attributed to a page. |
-| `verify_with_recon` | `task`, `answer`, `round`, optional `previous` | A check of a drafted answer against the pages. It lists remaining departures and flags any quote that does not appear in the cited page. It stops after three rounds and lists whatever is still unresolved. |
-
-Every tool response must be **structured**, with a stable JSON schema, and must include a `trace_id` that links back to the harness trace.
-
-### 3. Harness layers
-
-Each layer must be a separate module or pipeline stage that the console can show, so a reviewer can see what each layer decided for each request.
-
-- **Safety**: screen input and output; detect and neutralise instructions embedded in retrieved pages; redact secrets and personal data before text reaches the model and again before it reaches the user.
-- **Guardrails**: restrict tools to an allow-list; validate output against a schema and retry or repair when it fails; cap tokens, wall-clock time and agent steps per request; check that every citation resolves to a real page and section.
-- **Behaviour**: keep the Recon persona and answer format configurable in versioned config, not hard-coded. Required rules: cite or say "not covered", never guess, keep answers concise.
-
-### 4. Web console (operator UI)
-
-A web app for **operating and inspecting** the harness. It is not the user-facing channel; users go through MCP. The console must:
-
-- send test calls to the three MCP tools and show their structured responses,
-- show a **trace view** for each request: each layer's decision (passed, modified or blocked, and why), the retrieved pages, model calls, token and time use, and the final output,
-- let an operator switch provider and model and change behaviour and guardrail settings,
-- list recent requests, with filters for blocked, modified and "not covered" results.
-
-### 5. Observability and tests
-
-- Write a structured log or trace for every request.
-- Include an **evaluation set** of at least 10 synthetic questions with expected outcomes. Cover answerable questions, questions the corpus does not cover, the injection page, and a request that tries to extract a secret. Add a command that runs the set and reports pass/fail.
-
----
-
-## Required stack
-
-| Concern | Requirement |
-| --- | --- |
-| UI components | **[beui Pro](https://pro.beui.dev/components/)**: build the console from its components. |
-| Client state | **[Zustand](https://zustand.docs.pmnd.rs/)** with its React bindings, for UI and session state (selected trace, filters, draft settings). |
-| Server state | **[TanStack Query](https://tanstack.com/query/latest)** for every API call: fetching, caching, invalidation, and optimistic updates where they make sense. |
-| Frontend framework | React, on any framework built on it (Vite, Next.js, TanStack Start, Remix, …). |
-| Everything else | **Your choice**: backend language, MCP SDK, storage, retrieval method (keyword, BM25, embeddings, hybrid) and LLM provider. Explain the choices in your write-up. |
-
-Keep server data out of Zustand. Server data belongs in TanStack Query, and Zustand holds client-only state. Reviewers check this.
-
----
-
-## Credentials and data
-
-- **Never commit credentials.** Read API keys and subscription tokens from the environment or a local config file that git ignores. Provide a `.env.example` with placeholder values only.
-- Use **only** the synthetic corpus and synthetic evaluation data. Do not put real company, customer or personal data in the repository, in logs, or in screenshots.
-- Redact secrets in traces and logs, including the console's trace view.
-- If you use a subscription-backed agent, say which one and confirm that you stayed within its terms of use.
-
-You may use AI coding tools while building this. Tell us where and how you used them in your write-up.
-
----
-
-## Time box and process
-
-- **Suggested time box:** about 1 working day (6–8 focused hours), submitted within an agreed window. Keep the solution small: narrow, working scope is better than broad, half-finished scope. Record what you cut in your write-up.
-- **Minimum bar:** show **one complete working interaction**. An MCP client calls `ask_recon`, the request passes through every layer, a cited answer (or "not covered") comes back, and the trace appears in the console.
-- Make no claims the evidence does not support. If a layer is partly built or only checks for one pattern, say so.
-- **Stage 1 — Build:** complete the task and submit your repository.
-- **Stage 2 — Iteration:** in a follow-up session we add **one new constraint** and ask how you would revise the design. We look for clear reasoning; you don't need to finish new code.
-- **Stage 3 — Collaboration:** we discuss how your harness would fit with another engineer's contribution, such as a second MCP tool or a different provider, and what you would document for them.
-
-Reasonable accommodations are available on request.
-
----
-
-## Deliverables
-
-1. A repository (or fork of this one) with your code, including the MCP server, the harness and the console.
-2. A `README` that gets the project running in **at most 5 commands**, starting from a fresh clone.
-3. A completed [`SUBMISSION.md`](SUBMISSION_TEMPLATE.md) covering the problem, assumptions, architecture, validation method, limitations, next step and collaboration notes.
-4. Evaluation set results, as console output or a report file.
-5. Optional: a 3–5 minute screen recording of an MCP client calling Recon and the trace appearing in the console.
-
-How we assess submissions: [`docs/EVALUATION.md`](docs/EVALUATION.md).
-
----
-
-## Repository layout
-
+    subgraph H["Recon Agent Harness"]
+        direction LR
+        L(("LLM")) ~~~ S["+ Safety"] ~~~ G["+ Guardrails"] ~~~ B["+ Behaviour"]
+    end
 ```
-.
-├── README.md                 ← this problem statement
-├── SUBMISSION_TEMPLATE.md    ← copy to SUBMISSION.md and fill in
-├── corpus/                   ← synthetic organisation pages (Recon's only source)
-└── docs/
-    ├── EVALUATION.md         ← assessment rubric
-    └── assets/
-        └── architecture.jpg  ← the diagram above
-```
+
+*Treat this sketch as a hint, not a blueprint.* Something sits around the model and **controls** it. People reach it only through a single door, an MCP server. What happens inside the box is up to you.
+
+---
+
+## Your challenge
+
+**Invent Recon, and build enough of it to prove your idea works.**
+
+Nothing is handed to you. There is no Recon, no Recon MCP server, and no starter code. You build the harness and the MCP door yourself.
+
+Some questions to think about. You don't have to answer all of them, and they aren't a checklist.
+
+- **Control:** what does it actually mean for a harness to *control* an LLM, as opposed to just prompting it?
+- **Access:** how do you plug in the model? You could use a provider API key, or put an existing subscription you already pay for to work (Claude Code, Codex CLI, and so on). What does each choice cost you, and what does it make possible?
+- **Safety, Guardrails, Behaviour:** where does each one start and stop? Which threats from Maya's story does each one cover, and which does none of them cover?
+- **Knowing what Northwind knows:** how does Recon learn the company's pages, and how does it show that an answer came from those pages and not from a guess?
+- **"I don't know":** how do you make *not answering* the right behaviour, not a failure?
+- **The door:** what should the Recon MCP server expose, so that people get its value from the tool they already use?
+- **Trust after the fact:** when Arjun asks *"why did it say that?"*, how does Recon answer?
+- **What would you do that we haven't thought of?**
+
+---
+
+## The few things that are fixed
+
+1. **Build your own Recon MCP server and harness.** You get no access to an existing one.
+2. **The LLM is reached through an API or an existing subscription.** You choose which.
+3. **Include a web UI** (for operators, users, or both; you decide what it is for). Build it with:
+   - **[beui Pro](https://pro.beui.dev/components/)** components
+   - **[Zustand](https://zustand.docs.pmnd.rs/)** with its React bindings, for client state
+   - **[TanStack Query](https://tanstack.com/query/latest)** for API calls and caching
+4. **Never commit secrets.** Use made-up company pages and data. Invent Northwind's world as you need it.
+
+Everything else is your choice: language, backend, how the model is wired in, retrieval method, and architecture.
+
+---
+
+## What to bring back
+
+- **Your idea:** what Recon is in your solution, and why you designed it that way. Tell us what you tried and dropped.
+- **Proof:** a working slice that shows the idea is real. Maya asks her question from her own tool, and Recon gets it right, or honestly says it doesn't know.
+- **What's next:** what you would build after this, and what you're still unsure about.
+
+You choose the format: a repository with a README, a short video, a demo, or a mix. Keep it small, and make it convincing.
