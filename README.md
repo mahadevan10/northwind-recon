@@ -23,13 +23,11 @@ Then he drew this on the whiteboard:
 
 ```mermaid
 flowchart LR
-    U(["User<br/>(any AI tool)"]) <--> M["Recon MCP"]
-    M <--> H
-
     subgraph H["Recon Agent Harness"]
-        direction LR
-        L(("LLM")) ~~~ S["+ Safety"] ~~~ G["+ Guardrails"] ~~~ B["+ Behaviour"]
+        S["+ Safety"] --> G["+ Guardrails"] --> B["+ Behaviour"] --> L(("LLM"))
     end
+    U["User (any AI tool)"] <--> M["Recon MCP"]
+    M <--> S
 ```
 
 The drawing is only a hint. The idea is that something wraps the LLM and controls it, and people only reach it through an MCP server. What goes inside that box is up to you.
