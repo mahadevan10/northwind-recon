@@ -118,7 +118,9 @@ You may use AI coding tools while building this. Tell us where and how you used 
 
 ## Time box and process
 
-- **Suggested time box:** about 1 working day (6–8 focused hours), submitted within an agreed window. Narrow, working scope is better than broad, half-finished scope. Record what you cut in your write-up.
+- **Suggested time box:** about 1 working day (6–8 focused hours), submitted within an agreed window. Keep the solution small: narrow, working scope is better than broad, half-finished scope. Record what you cut in your write-up.
+- **Minimum bar:** show **one complete working interaction**. An MCP client calls `ask_recon`, the request passes through every layer, a cited answer (or "not covered") comes back, and the trace appears in the console.
+- Make no claims the evidence does not support. If a layer is partly built or only checks for one pattern, say so.
 - **Stage 1 — Build:** complete the task and submit your repository.
 - **Stage 2 — Iteration:** in a follow-up session we add **one new constraint** and ask how you would revise the design. We look for clear reasoning; you don't need to finish new code.
 - **Stage 3 — Collaboration:** we discuss how your harness would fit with another engineer's contribution, such as a second MCP tool or a different provider, and what you would document for them.
