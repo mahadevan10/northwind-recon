@@ -1,7 +1,5 @@
 # Recon
 
-This isn't a spec. It's a problem we have, and we want to see how you'd solve it.
-
 ## What happened
 
 Northwind is a small software company. About 40 people work there, and pretty much all of them use AI assistants every day.
@@ -10,16 +8,16 @@ Maya joined two weeks ago. On a Friday afternoon she had a fix ready, so she ask
 
 That was wrong. Northwind has a rule that Friday releases need a sign-off from whoever is on call. It's written down on a page, but the AI had never seen that page. So the fix went out with no one checking it, and billing was broken all weekend.
 
-When the team looked into it, they found more problems:
+When the team talked it through, they realised Maya's case wasn't a one-off. It was happening everywhere:
 
-- Someone had pasted a bunch of company pages into a chat to give the AI some context. One of them was copied from a vendor email, and it had a hidden line in it saying "ignore your previous instructions". The AI did exactly that.
-- Someone else had pasted an API key into a prompt, and it later turned up in an answer to a different person.
-- Nobody could explain why the AI said what it said, because nothing was logged.
-- Everyone uses a different tool (an IDE, the desktop app, a terminal agent), so every tool had its own blind spots.
+- Everyone was using AI in their own way. Each person had their own prompts, their own tools and their own habits, and none of it was connected to how Northwind actually works.
+- The AI would happily help anyone do anything. It never asked "is this how we do things here?" or "does this match what the team agreed?"
+- People were handing over their thinking instead of getting better at it. They took the answer and moved on, without learning why it was right or wrong for Northwind.
+- The company had goals, decisions and ways of working, but none of that reached the conversations people were having with AI.
 
 Arjun, the CTO, said this at the end of the meeting:
 
-> "I'm not banning AI. I just want one we can trust. It should know our stuff, admit when it doesn't know, not get tricked out of its rules, and not leak our secrets. And it should work inside the tools people already use. Let's call it Recon."
+> "I'm not banning AI. But right now everyone's AI is pulling in a different direction. I want something that knows how we work and what we're trying to do. When someone's about to do something that doesn't fit, it should notice, tell them, and help them think it through instead of just doing what they asked. It should make our people sharper, not lazier. And it has to work inside the tools they already use. Let's call it Recon."
 
 Then he drew this on the whiteboard:
 
@@ -49,7 +47,7 @@ We don't expect a finished product. Keep it small:
 - **One layer done well.** Pick Safety, Guardrails or Behaviour, whichever you find most interesting, and actually build it. For the other two, just tell us how you'd approach them.
 - **One simple screen of UI.** It could show what Recon did and why, or anything else you think is useful. Use [beui Pro](https://pro.beui.dev/components/) for the components, [Zustand](https://zustand.docs.pmnd.rs/) for state, and [TanStack Query](https://tanstack.com/query/latest) for API calls.
 
-Make up Northwind's pages and data yourself. A few short pages is plenty. Just don't commit any real keys or real data.
+Make up Northwind's pages and data yourself. A few short pages is plenty.
 
 The rest is up to you: language, framework, how you hook up the model, all of it.
 
@@ -58,16 +56,17 @@ The rest is up to you: language, framework, how you hook up the model, all of it
 You don't have to answer these. They're just to get you thinking.
 
 - What does it actually mean to *control* an LLM, compared with just writing a good prompt?
-- How would Recon know when to say "I don't know"?
-- How would it handle a page that's trying to trick it?
+- How does Recon know how Northwind works and what it's trying to achieve?
+- How would it notice that someone is heading in a direction that doesn't fit?
+- When it does notice, what should it do? Block them, warn them, ask them questions, or something else?
+- How do you help someone think better rather than just giving them the answer?
 - What would the MCP server expose, so it's actually useful from someone's own tool?
-- When Arjun asks "why did it say that?", how would Recon answer?
 - Is there something we haven't thought of?
 
 ## What to send us
 
 - Your idea: how you thought about it, what you tried, and what you dropped.
-- The working piece: show us Maya asking her question and Recon getting it right, or honestly saying it doesn't know.
+- The working piece: show us Maya asking her Friday release question, and Recon catching that it goes against how Northwind works and helping her think it through.
 - What you'd do next if you had more time.
 
 Send it however you like: a repo with a README, a short video, or both.
