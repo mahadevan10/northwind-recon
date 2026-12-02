@@ -1,0 +1,20 @@
+{
+  "name": "northwind-recon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/recon",
+    "apps/web"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run build",
+    "start": "node scripts/start.mjs",
+    "build": "npm --workspace @recon/core run build && npm --workspace @recon/web run build",
+    "test": "npm --workspace @recon/core run test",
+    "dev:server": "npm --workspace @recon/core run dev:server",
+    "dev:web": "npm --workspace @recon/web run dev",
+    "mcp": "npm --workspace @recon/core run mcp",
+    "mcp:config": "node scripts/print-mcp-config.mjs"
+  }
+}

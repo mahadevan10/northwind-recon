@@ -3,4 +3,7 @@
 !.env.example
 node_modules/
 dist/
+.recon/
+*.mp4
+*.tsbuildinfo
 .DS_Store
